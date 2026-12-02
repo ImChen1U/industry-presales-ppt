@@ -9,7 +9,7 @@
 **用 Codex**，复制这句话发给它。装好后，把你的材料拖进对话。
 
 ```text
-请从 https://github.com/ImChen1U/industry-presales-ppt 安装企业 PPT 技能 industry-presales-ppt。读回技能名称和版本，准备好后我会发材料。
+请从 https://github.com/ImChen1U/industry-presales-ppt/releases/latest 下载发布附件 industry-presales-ppt.zip，解压后把整个 industry-presales-ppt 文件夹安装到我的 Codex 技能目录。请读回版本和配套技能指南，准备好后我会发材料。
 ```
 
 **用其他 AI**，下载上面的 ZIP，把它和材料一起作为附件发送，再复制这句话。
@@ -19,6 +19,14 @@
 ```
 
 如果工具只能读文档，把解压后的 `SKILL.md` 发给它即可先写逐页文案和版式。生成 PPTX 需要工具具备文件制作能力。Codex 安装后，新对话里可以用 `$industry-presales-ppt` 点名调用。
+
+## 一次配好常用 PPT 技能
+
+想把配套技能也装好，在 Codex 里发这一句即可。以后做稿只需说需求。
+
+> 请安装或更新企业 PPT 主技能，再用包里的配套安装器补齐全部适用于当前用途的 PPT 技能。复用已有安装，检查可用入口，最后告诉我哪些能力能用。
+
+新版可按任务选用 **PPT Master、花叔设计、大施 PPT、PPTX from Layouts、Anthropic PPTX**。已有的提案、主题、排版、动效和右侧点选编辑也有各自入口。比如“先给我看三个版式”会走视觉样页，“严格沿用这份公司母版”会读取其真实版式和占位符。企飞提案按原作者的非商业许可证及另行授权条件使用。[完整清单、来源与实际调用方法](references/skill-integrations.md)
 
 ## 三个常用说法
 
@@ -36,4 +44,4 @@
 
 需要复用个人风格时，直接说“以后现场稿默认手动翻页”，或“把这份定稿第 2 页收藏为我的架构样板”。本地模式会记录个人偏好和样板所在文件、页码。换个项目也能按页型找到它。[个人库说明](references/personalization.md)
 
-技能代码和文档采用 [MIT 许可证](LICENSE)。
+本项目自有代码和文档采用 [MIT 许可证](LICENSE)。

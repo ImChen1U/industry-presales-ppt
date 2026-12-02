@@ -2,7 +2,7 @@
 name: industry-presales-ppt
 description: 制作和修改可编辑的企业演示文稿，适用于行业售前、产品发布、管理层决策、经营复盘、项目评审与验收。将业务问题和证据写成上屏结论，绘制分层架构、系统关系与跨角色流程，沿用指定母版，设计发布会级图文排版、可编辑架构图、原生切页过渡、放映导航与分步动画，支持在 Codex 右侧点选对象局部改稿。
 metadata:
-  version: "1.3.2"
+  version: "1.4.0"
 ---
 
 # 企业汇报与行业售前 PPT
@@ -25,6 +25,12 @@ metadata:
 - **复盘进化**：读取 [反馈与进化](references/learning.md)，在授权范围内验证后更新。
 
 读入最新 `project-brief.md` 与 `learning/feedback.jsonl` 中相关记录（若存在）。新任务只建立必要字段，局部修改不补建完整流程。模板见 [项目记录](references/project-brief-template.md)。
+
+## 按本次任务调用配套技能
+
+用户只需描述要拿到什么。确定范围后，按[配套技能与调用方法](references/skill-integrations.md)选择本次需要的阶段。有 Python 时，从本技能目录运行 `python3 scripts/skill_routes.py choose 任务标识`，读取选中技能的实际入口，执行对应步骤。仅能阅读文档的宿主按指南的同一张表选用。宿主指定演示画布时，先用其已绑定的编辑工具。每个阶段保留用户明确指定的交付形式、页数、母版和可编辑要求。
+
+例如“先比较三种风格，再用公司母版做大会稿”，依次使用 `style-preview`、`template`。需要放映再加 `motion`。用户只改一个原生对象时直接用 `edit`，已在右侧选中对象时用 `live-edit`。找到指南后检查运行环境并制作样页，交付前按成品回读文字、版式关系或动效。仅当用户要求安装或环境确有需要时，使用[配套安装说明](references/skill-integrations.md#安装与更新)。
 
 ## 有分歧时，先问一个会改变稿子的问题
 
