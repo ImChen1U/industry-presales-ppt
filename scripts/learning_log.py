@@ -49,7 +49,7 @@ def snapshot(skill, output):
     skipped = {'learning', 'backups', '.git', '__pycache__', '.venv', 'node_modules'}
     files = []
     for p in sorted(root.rglob('*')):
-        if not p.is_file() or any(x in skipped for x in p.relative_to(root).parts):
+        if not p.is_file() or any(x in skipped or x.endswith(('.profiles', '.skill')) for x in p.relative_to(root).parts):
             continue
         if p.is_symlink():
             raise ValueError('refusing symlink in snapshot: ' + str(p.relative_to(root)))

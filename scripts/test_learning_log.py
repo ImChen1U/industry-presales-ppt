@@ -21,10 +21,14 @@ class LearningLogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'sample'; root.mkdir(); (root/'SKILL.md').write_text('sample')
             (root/'learning').mkdir(); (root/'learning/private.jsonl').write_text('private')
+            for name in ('work.db.skill', 'work.db.profiles/user-a'):
+                private = root / name
+                private.mkdir(parents=True)
+                (private / 'SKILL.md').write_text('private')
             out=Path(d)/'backup.zip'; snapshot(root,out)
             with zipfile.ZipFile(out) as z:
                 self.assertEqual(z.read('sample/SKILL.md'), b'sample')
-                self.assertFalse(any('private' in n for n in z.namelist()))
+                self.assertEqual(sorted(z.namelist()), ['SNAPSHOT-SHA256.json', 'sample/SKILL.md'])
             with self.assertRaises(ValueError): snapshot(root,out)
             with self.assertRaises(ValueError): snapshot(root,root/'nested.zip')
 

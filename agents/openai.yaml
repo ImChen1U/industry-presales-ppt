@@ -1,4 +1,4 @@
 interface:
   display_name: "企业汇报与行业售前 PPT"
-  short_description: "企业汇报排版、可编辑架构图、原生切页、点击揭示与右侧点改"
+  short_description: "可编辑企业 PPT、架构图、动效与按本人历次改稿自动升级的个人技能"
   default_prompt: "使用 $industry-presales-ppt，结合我的听众、资料和已有母版制作可编辑企业汇报，并支持在右侧点选元素后局部修改。"
