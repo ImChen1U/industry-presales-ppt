@@ -1,4 +1,4 @@
 interface:
-  display_name: "企业汇报与行业售前 PPT"
-  short_description: "可编辑企业 PPT、架构图、动效与按本人历次改稿自动升级的个人技能"
-  default_prompt: "使用 $industry-presales-ppt，结合我的听众、资料和已有母版制作可编辑企业汇报，并支持在右侧点选元素后局部修改。"
+  display_name: "见章"
+  short_description: "制作可编辑 PPT、架构图与放映动效，从你的改稿中学习"
+  default_prompt: "用见章（$industry-presales-ppt）把我的资料做成一份可编辑的演示稿，沿用附件母版和我的改稿习惯。"
