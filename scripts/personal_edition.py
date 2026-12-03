@@ -64,12 +64,12 @@ def file_stamp(profile, data):
 def render(sections, revision, profile):
     text = f"""---
 name: personal-enterprise-ppt
-description: 见章个人版，与 industry-presales-ppt 配合，按当前使用者的习惯制稿。
+description: FolioWeave 个人版，与 industry-presales-ppt 配合，按当前使用者的习惯制稿。
 metadata:
   version: "{revision}"
 ---
 
-# 见章 · 我的制稿习惯
+# FolioWeave · 我的制稿习惯
 
 个人修订版 {revision}。此文件按个人库自动生成。要保留一项手工调整，可对 AI 说“以后默认……”或“忘记这条习惯”。
 

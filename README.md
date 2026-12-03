@@ -1,8 +1,8 @@
-# 见章
+# FolioWeave
 
-见章是一款会从你的改稿中学习的演示设计助手。把资料和母版交给它，就能制作可编辑的 PowerPoint。适合企业汇报、产品发布、行业售前和项目评审。已有一份 PPT 时，可以只改一页、一条连线，或先审稿、指出哪句话缺依据。
+FolioWeave（中文别名「见章」）是一款会从你的改稿中学习的演示设计助手。把资料和母版交给它，就能制作可编辑的 PowerPoint。适合企业汇报、产品发布、行业售前和项目评审。已有一份 PPT 时，可以只改一页、一条连线，或先审稿、指出哪句话缺依据。
 
-**[下载见章](https://github.com/ImChen1U/industry-presales-ppt/releases/latest/download/industry-presales-ppt.zip)**　·　[发给 AI 的完整使用指南](使用指南-发给AI.md)　·　[版本记录](https://github.com/ImChen1U/industry-presales-ppt/releases)
+**[下载 FolioWeave](https://github.com/ImChen1U/industry-presales-ppt/releases/latest/download/industry-presales-ppt.zip)**　·　[发给 AI 的完整使用指南](使用指南-发给AI.md)　·　[版本记录](https://github.com/ImChen1U/industry-presales-ppt/releases)
 
 ## 第一次怎么用
 
@@ -18,7 +18,7 @@
 请解压技能包，先读 industry-presales-ppt/SKILL.md。根据附件做一份 6 页的管理层汇报，讲清本次进展和需要决定的事项。请交付可编辑 PPTX。
 ```
 
-如果工具只能读文档，把解压后的 `SKILL.md` 发给它即可先写逐页文案和版式。生成 PPTX 需要工具具备文件制作能力。安装后，直接说“用见章做一份汇报”。也可以用 `$industry-presales-ppt` 点名调用。
+如果工具只能读文档，把解压后的 `SKILL.md` 发给它即可先写逐页文案和版式。生成 PPTX 需要工具具备文件制作能力。安装后，直接说“用 FolioWeave 做一份汇报”。也可以用 `$industry-presales-ppt` 点名调用。
 
 ## 每个人都能用出自己的 PPT 风格
 
@@ -30,7 +30,7 @@
 
 想把配套技能也装好，在 Codex 里发这一句即可。以后做稿只需说需求。
 
-> 请安装或更新见章，再用包里的配套安装器补齐全部适用于当前用途的 PPT 技能。复用已有安装，检查可用入口，最后告诉我哪些能力能用。
+> 请安装或更新 FolioWeave，再用包里的配套安装器补齐全部适用于当前用途的 PPT 技能。复用已有安装，检查可用入口，最后告诉我哪些能力能用。
 
 新版可按任务选用 **PPT Master、花叔设计、大施 PPT、PPTX from Layouts、Anthropic PPTX**。已有的提案、主题、排版、动效和右侧点选编辑也有各自入口。比如“先给我看三个版式”会走视觉样页，“严格沿用这份公司母版”会读取其真实版式和占位符。企飞提案按原作者的非商业许可证及另行授权条件使用。[完整清单、来源与实际调用方法](references/skill-integrations.md)
 
@@ -38,7 +38,7 @@
 
 | 你想做什么 | 可以直接发给 AI |
 |---|---|
-| **从零做稿** | 用见章给经营会做 5 页汇报，目标是确定下季度先投哪一项。用附件数据支持建议，沿用公司母版，输出可编辑 PPTX。 |
+| **从零做稿** | 用 FolioWeave 给经营会做 5 页汇报，目标是确定下季度先投哪一项。用附件数据支持建议，沿用公司母版，输出可编辑 PPTX。 |
 | **只改一处** | 只改第 3 页架构图的底栏。把两条功能描述改成用户得到的收益，每条一句，沿用原字号，另存修订稿。 |
 | **上会前审稿** | 先只审不改。对照原始材料，按页指出影响领导判断的问题。哪些数字缺依据，哪些口径要找人确认？ |
 
