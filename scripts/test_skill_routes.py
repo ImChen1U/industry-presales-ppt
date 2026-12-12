@@ -121,6 +121,16 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(self.cli("choose", task)["visual_review"]["scope"], scope)
         self.assertNotIn("visual_review", self.cli("choose", "proposal"))
 
+    def test_deck_review_uses_source_plan_and_respects_scope(self):
+        pages = SCRIPT.parents[1]/"evals"/"fixtures"/"architecture-review.json"
+        result = self.cli("choose","native","--pages",pages, "--offline")
+        step = result["deck_review"]
+        self.assertEqual(step["pages_file"], str(pages))
+        self.assertTrue(all(Path(step[k]).is_file() for k in ("guide","entry","pairs","profile")))
+        self.assertNotIn("deck_review", self.cli("choose","outline","--offline"))
+        self.assertNotIn("pairs",self.cli("choose","edit","--offline")["deck_review"])
+        self.assertIn("deck_review",self.cli("choose","review","--offline"))
+
     def test_browser_format_and_host_checks(self):
         dashi = self.skill(self.root / "design-bundle" / "skills" / "editor", "Dashi PPT")
         browser = self.stage("browser-edit", "--root", self.root)

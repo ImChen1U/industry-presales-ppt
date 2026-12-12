@@ -1,4 +1,5 @@
 """检查命令行输出和读取边界。测试包只含检查所需的 XML。"""
+import copy
 import json
 import os
 import subprocess
@@ -7,6 +8,12 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+
+
+if __package__:
+    from .diagram_check import Deck, check_plan
+else:
+    from diagram_check import Deck, check_plan
 
 
 SCRIPT = Path(__file__).with_name("diagram_check.py")
@@ -105,6 +112,77 @@ class DiagramTests(unittest.TestCase):
             with self.subTest(page=page):
                 self.assertIn("error", self.run_check(GROUP, page=page, code=2))
         self.run_check(GROUP, " ", code=2)
+
+
+class PlanAuditTests(unittest.TestCase):
+    def setUp(self):
+        root = SCRIPT.resolve().parents[1]
+        self.path = root / "assets/architecture-examples.pptx"
+        self.fixture = root / "evals/fixtures/architecture-review.json"
+        self.plan = json.loads(self.fixture.read_text(encoding="utf-8"))
+        self.archive = zipfile.ZipFile(self.path)
+        self.addCleanup(self.archive.close)
+        self.deck = Deck(self.archive)
+        self.tree = self.deck.xml(self.deck.slides[1])
+
+    def modified_page(self, tree, item=None):
+        # Test mutations stay in memory and never change the example file.
+        from unittest.mock import patch
+        with patch.object(self.deck, "xml", return_value=tree):
+            return check_plan(self.deck, [item or self.plan[1]])[0]
+
+    def test_full_gallery_and_cli(self):
+        args = [sys.executable, "-B", SCRIPT, self.path, "--pages", self.fixture]
+        output = json.loads(subprocess.check_output(args))
+        self.assertEqual(output["checked_pages"], 8)
+        self.assertEqual([p["status"] for p in output["pages"]], ["ok"] * 8)
+        self.assertEqual([p["expected_arrows"] for p in output["pages"]], [0,5,3,4,4,0,0,5])
+        for conflict in (["--page", "2"], ["--expect-label", "标题"]):
+            self.assertEqual(subprocess.run(args + conflict, capture_output=True).returncode, 2)
+
+    def test_every_single_removed_arrow_prompts_review(self):
+        self.assertEqual(len(self.plan[1]["arrows"]), 5)
+        missing = []
+        for i in range(5):
+            tree = copy.deepcopy(self.tree)
+            group = tree.find("./{*}cSld/{*}spTree")
+            group.remove(group.findall("./{*}cxnSp")[i])
+            row = self.modified_page(tree)
+            self.assertEqual(row["status"], "review")
+            self.assertEqual(len(row["issues"]), 1)
+            error = row["issues"][0]
+            self.assertEqual(error["code"], "missing_arrow")
+            missing.append([error["source"], error["target"]])
+        self.assertCountEqual(missing, self.plan[1]["arrows"])
+
+    def test_unplanned_and_reversed(self):
+        item = copy.deepcopy(self.plan[1])
+        edge = item["arrows"].pop()
+        row = self.modified_page(self.tree, item)
+        self.assertEqual(row["issues"], [{"code": "unplanned_arrow", "source": edge[0], "target": edge[1]}])
+        item["arrows"].append(edge[::-1])
+        self.assertEqual(self.modified_page(self.tree,item)["issues"][0]["code"], "reversed_arrow")
+        item["arrows"] = []
+        row = self.modified_page(self.tree, item)
+        self.assertIn("arrows_not_planned", [i["code"] for i in row["issues"]])
+
+    def test_same_name_and_missing_native_label(self):
+        ids = self.tree.findall(".//{*}cNvPr")
+        name = "二厂质检结果"
+        next(n for n in ids if n.get("name") == "图型").set("name", name)
+        for t in self.tree.findall(".//{*}t"):
+            if t.text == name:
+                t.text = "说明文字提到" + name
+        row = self.modified_page(self.tree)
+        self.assertEqual(row["missing_labels"],[name])
+        self.assertIn("missing_or_ambiguous_node", [i["code"] for i in row["issues"]])
+
+    def test_non_diagram_and_protected_pages_without_targets_are_skipped(self):
+        pages = [{"page":1,"relation":"evidence"}, {"page":2,"locked":True,"relation":"flow"},
+                 {"page":3,"relation":"lookup"}, {"page":4,"relation":"none"}]
+        self.assertEqual([i["status"] for i in check_plan(self.deck,pages)], ["skip"] * 4)
+        with self.assertRaises(ValueError):
+            check_plan(self.deck, [{"page":9,"labels":["超出范围"]}])
 
 
 if __name__ == "__main__":

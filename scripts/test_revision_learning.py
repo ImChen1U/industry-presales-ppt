@@ -24,7 +24,7 @@ class RevisionLearningTests(unittest.TestCase):
         return db
 
     def edit(self, project, choice=None, scene="现场发布", page="架构图", aspect="architecture", db=None,
-             source=None):
+             source=None, avoid=False):
         if db is None:
             db = self.db
         args = ["observe" if choice is not None else "retract", "--project", project,
@@ -33,6 +33,8 @@ class RevisionLearningTests(unittest.TestCase):
             args.extend(["--page-type", page])
         if choice is not None:
             args.extend(["--choice", choice])
+        if avoid:
+            args.append("--avoid")
         if source is not None:
             args.extend(["--source", source])
         with db:
@@ -41,6 +43,104 @@ class RevisionLearningTests(unittest.TestCase):
 
     def rules(self, scene="release", page="architecture"):
         return learning.read(self.db, scene, page)
+
+    def test_all_diagrams_and_chinese_names_use_the_planning_catalog(self):
+        from diagram_plan import VIEWS
+        values = learning.catalog()["aspects"]["architecture"]["choices"]
+        self.assertEqual(set(values), set(VIEWS))
+        self.assertEqual(len(values), 12)
+        with self.assertRaisesRegex(ValueError, "--source"):
+            self.edit("first", "handoff")
+        for key, (name, _, _) in VIEWS.items():
+            self.edit("first", name, source="user-selection")
+            self.edit("second", key, source="user-edit")
+            rule, = self.rules()
+            self.assertEqual((rule["choice"], rule["direction"]), (key, "prefer"))
+            self.edit("first", name, avoid=True, source="user-request")
+            self.assertEqual(self.rules(), [])
+            self.edit("second", key, avoid=True, source="user-request")
+            rejected, = self.rules()
+            self.assertEqual(rejected["text"], "避免使用" + name)
+
+    def test_explicit_rejection_required_no_inference_from_selection(self):
+        for src in (None, "user-selection", "user-edit", "template", "ai"):
+            with self.assertRaisesRegex(ValueError, "--source"):
+                self.edit("project", "dark", aspect="palette", source=src, avoid=True)
+        self.assertFalse(learning.table_exists(self.db))
+        def omit(project):
+            return self.edit(project, "hub", source="user-request", avoid=True)
+        omit("one")
+        self.assertFalse(omit("one")["changed"])
+        self.assertEqual(self.rules(), [])
+        omit("two")
+        first, = self.rules()
+        self.assertEqual((first["projects"], first["direction"]), (2, "avoid"))
+        self.assertEqual(self.rules(page="flow"), [])
+        self.assertEqual(self.rules(scene="management"), [])
+        self.edit("one", "hub", source="user-request")
+        self.assertFalse(self.rules())
+        self.edit("two", "hub")
+        new, = self.rules()
+        self.assertEqual((new["id"], new["direction"]), (first["id"], "prefer"))
+        omit("two")
+        omit("one")
+        self.assertTrue(self.edit("two")["retracted"])
+        self.assertFalse(self.rules())
+
+    def test_recent_window_combines_negative_and_legacy_votes_after_rollback(self):
+        self.edit("one", "layers")
+        self.edit("two", "layers")
+        # A pre-2.2 installation has only the legacy table.
+        self.db.executescript("DROP TRIGGER revision_replace_extended; DROP TABLE revision_extended;")
+        self.assertEqual(self.rules()[0]["projects"], 2)
+        self.assertFalse(learning.table_exists(self.db, "revision_extended"))
+        for p in ("3", "4", "5"):
+            self.edit(p, "layers", source="user-request", avoid=True)
+        self.assertEqual(self.rules()[0]["direction"], "avoid")
+        # The legacy reader must not count a negative as an endorsement.
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM revision_choices").fetchone()[0], 2)
+        self.edit("6", "flow")
+        self.edit("7", "hub")
+        self.assertEqual(self.rules()[0]["projects"], 3)
+        self.edit("8", "layers")
+        self.assertFalse(self.rules())
+        with self.db:
+            # An old writer replaces project 4 while unaware of the additional table.
+            self.db.execute("INSERT INTO revision_choices(project,scene,page_type,aspect,choice)"
+                            " VALUES(?, 'release', 'architecture', 'architecture', 'flow')",
+                            (learning.project_digest(self.db, "4"),))
+        self.edit("5", "flow")
+        rule, = self.rules()
+        self.assertEqual((rule["choice"], rule["projects"], rule["observed_projects"]), ("flow", 3, 5))
+        self.edit("4", "deployment", source="user-edit")
+        with self.db:
+            self.assertTrue(learning.forget(self.db, rule["id"]))
+        for table in ("revision_choices", "revision_extended"):
+            self.assertEqual(self.db.execute("SELECT count(*) FROM " + table).fetchone()[0], 0)
+
+    def test_scoped_negative_overrides_general_while_other_profiles_remain_empty(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+                os.environ, ENTERPRISE_PPT_LIBRARY=str(Path(tmp) / "test.db")):
+            parser = personal_library.parser()
+            def run(*args, who="first"):
+                return personal_library.run(parser.parse_args(["--profile", who, *args]))
+            scope = ["--scene", "presales", "--page-type", "product"]
+            for p in ("one", "two"):
+                args = ["observe", "--project", p, "--aspect", "composition", "--choice", "grid",
+                        "--source", "user-request"]
+                run(*args, *scope[:2])
+                run(*args, *scope, "--avoid")
+            row = run("recall", *scope)
+            avoid, = row["learned"]
+            self.assertEqual(avoid["direction"], "avoid")
+            self.assertIn("避免", avoid["text"])
+            self.assertEqual(run("recall", *scope[:2])["learned"][0]["direction"], "prefer")
+            self.assertNotIn("learned", run("recall", *scope, who="other"))
+            out = Path(row["edition"]["path"])
+            self.assertIn(avoid["text"], out.read_text(encoding="utf-8"))
+            self.assertTrue(run("forget", "--id", avoid["id"])["deleted"])
+            self.assertNotIn(avoid["text"], out.read_text(encoding="utf-8"))
+            self.assertEqual(run("recall", *scope)["learned"][0]["direction"], "prefer")
 
     def test_same_project_revisions_are_one_vote_and_retraction_is_immediate(self):
         self.edit("same", "flow")

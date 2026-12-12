@@ -227,6 +227,16 @@ def choose(task, roots, qifei_allowed, *, local=False):
     step = planning_step(review_task, LOCAL_ENTRY.parent)
     if step:
         result["diagram_plan"] = step
+    if review_task in ("native","layout","template","diagram","review","proposal","edit","live-edit","browser-edit","style-preview","theme","motion"):
+        scripts = LOCAL_ENTRY.parent / "scripts"
+        result["deck_review"] = {
+            "entry": str(scripts / "review_deck.py"),
+            "profile": str(scripts / "layout_check.py"),
+            "guide": str(scripts.parent / "references" / "delivery-review.md"),
+            "goal": "在可读取的最终 PPTX 上检查版面和必需关系，再看渲染。限审不改，限改不扩页。",
+        }
+        if review_task in ("native", "layout", "diagram", "style-preview", "template"):
+            result["deck_review"]["pairs"] = str(scripts.parent / "references" / "design-pairs.md")
     result["stages"] = plan
     review = visual_review(review_task)
     if review:
@@ -266,6 +276,8 @@ def main():
             try:
                 items = json.loads(args.pages.read_text(encoding="utf-8-sig"))
                 step["pages"] = plan_pages(items, step["scope"])
+                if "deck_review" in result:
+                    result["deck_review"]["pages_file"] = str(args.pages.resolve())
             except (ValueError, OSError) as e:
                 parser.error(str(e))
         if not args.root:

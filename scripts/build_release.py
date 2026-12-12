@@ -19,10 +19,13 @@ README.md
 SKILL.md
 agents/openai.yaml
 assets/architecture-examples.pptx
+assets/architecture-variants.pptx
 assets/局部改稿练习.pptx
 assets/放映交互与动效练习.pptx
 evals/evals.json
 evals/fixtures/diagram-pages.json
+evals/fixtures/architecture-review.json
+evals/fixtures/variant-review.json
 evals/fixtures/审稿练习-会议材料.md
 evals/fixtures/审稿练习-待审稿.pptx
 references/architecture-gallery.jpg
@@ -35,6 +38,8 @@ references/diagrams.md
 references/editorial.md
 references/healthcare-ops.md
 references/industry-design.md
+references/layout-check.md
+references/design-pairs.md
 references/learning.md
 references/lerwee-product-manager.md
 references/live-editing.md
@@ -44,6 +49,9 @@ references/research-sources.md
 references/skill-integrations.md
 references/storytelling.md
 references/updates.md
+references/variant-1.jpg
+references/variant-2.jpg
+references/variant-3.jpg
 references/visual-examples.jpg
 references/visual-experience.md
 scripts/build_release.py
@@ -51,6 +59,8 @@ scripts/diagram_check.py
 scripts/diagram_plan.py
 scripts/inspect_pptx.py
 scripts/learning_log.py
+scripts/layout_check.py
+scripts/review_deck.py
 scripts/personal_edition.py
 scripts/personal_library.py
 scripts/personal_methods.py
@@ -62,6 +72,8 @@ scripts/skill_update.py
 scripts/test_diagram_check.py
 scripts/test_diagram_plan.py
 scripts/test_learning_log.py
+scripts/test_layout_check.py
+scripts/test_review_deck.py
 scripts/test_personal_edition.py
 scripts/test_personal_library.py
 scripts/test_personal_methods.py

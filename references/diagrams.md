@@ -49,26 +49,24 @@
 - 优先把文字放在所属节点上。同级节点共用基线。连线留出通道，线标贴近对应段，避免穿过文字。交叉过多时先调换节点顺序，再按范围分组。长标题横排，别为了凑出方框把词拆碎。
 - 放映需要逐步解释时，先做可独立阅读的静态终态，再按讲解顺序突出一层或一条路径。不能用动画掩盖终态拥挤。只要求静态时不添加动效。
 
-### 用一条真实路径检查结构
+### 先定关系，再核对成稿
 
-以第 2 页为例，抽查“一厂质检结果”能否沿正确方向到达“集团质量中心”。先用原材料核对这条关系，再对成品的连接符做结构检查，最后打开渲染图，确认箭头确实在背景上方、标签没有压线。真实项目替换页码、节点文字与选择窗格中的对象名，详见[结构检查边界](delivery-review.md)。
+给结构页试排前，由 AI 对照原始材料写一份本地页清单。明确听众必须读到的文字、每条业务直连的方向和必须保留的例外。两版试排与最终交付沿用同一份要求，材料或用户要求变化才修订。成稿漏了线就补图，不能删减清单来消除提示。只要提纲时给出构图及关键关系即可，不要求用户填写文件。
 
-```bash
-python3 -B scripts/diagram_check.py assets/architecture-examples.pptx --page 2 --expect-label 集团质量中心 --expect-arrow 一厂质检结果 集团质量中心
-```
-
-### 可选的页清单复核
-
-AI 负责从原文提取关系并核对证据。脚本只对已经整理的页清单做一致性检查，不自动理解原始文件或代替绘图。材料留在本地，清单可用简短来源定位代替敏感内容。
+[完整八页清单](../evals/fixtures/architecture-review.json)的第 2 页有三条上报线、两条查询线。中心连到二厂的方向颠倒、少了集团查询这条线，都会改变读者的理解。复检结果仍留在厂内，这句例外也要保留。第 1 页通过位置表达层级，只检查必要标签，再看画面的实际对应关系。
 
 ```bash
-python3 -B scripts/skill_routes.py choose outline --pages evals/fixtures/diagram-pages.json
-python3 -B scripts/skill_routes.py choose review --pages evals/fixtures/diagram-pages.json
+python3 -B scripts/skill_routes.py choose outline --offline --pages evals/fixtures/architecture-review.json
+python3 -B scripts/diagram_check.py assets/architecture-examples.pptx --pages evals/fixtures/architecture-review.json
 ```
 
-按[示例格式](../evals/fixtures/diagram-pages.json)提供 JSON 数组。`page` 从 1 开始且唯一，`relation` 表示本页要讲的关系，`basis` 写原文依据，`visual` 写当前图形代码或 list、table、screenshot 等。锁定页标记 `locked`。有意用别的形式时把原因放在 `exception`。只查数、比数据、看实图或无关系的页分别用 `lookup`、`comparison`、`evidence`、`none`。
+**页清单怎么写。** 按[规划示例](../evals/fixtures/diagram-pages.json)写成 JSON 数组。`page` 从 1 开始且唯一，`relation` 表示本页关系，`basis` 记录资料位置及依据，`visual` 可填待核对的图形代码或 list、table、screenshot 等。锁定页用 `locked`。有意用别的形式时将原因写入 `exception`。查数、比较数据、看实图或无关系时分别用 `lookup`、`comparison`、`evidence`、`none`。
 
-查看 `diagram_plan.pages`。遇到 `candidate` 选择布局，`review_gap` 检查关系是否漏画，`verify` 仍要核对方向和证据，`review_exception` 复核替代图形的理由，`check_source` 查清依据再作图。`preserve` 保持原范围，`direct` 直接用表、截图等合适形式。示例页彼此独立。审稿只输出建议。
+- `labels` 写必须存在的原生文字。清单检查忽略空白，对每个形状或单元格整段匹配，避免说明里提到节点名称就当成节点仍在。若实际文字是一句话，填完整句子。相同标签的出现次数和所在层仍需看图。
+- `arrows` 中每项为起点、终点两个选择窗格对象名，例如 `["二厂质检结果", "集团质量中心"]`。对象名在该页应唯一。两地节点显示“原始记录库”时，可分别命名为“东部园区／原始记录库”和“西部园区／原始记录库”。每条有业务含义的单向直连分别列出，分层和对应关系可以只填标签。
+- **规划结果。** 查看 `diagram_plan.pages`。遇到 `candidate` 选择布局，`review_gap` 检查漏画，`verify` 再核对方向与证据，`review_exception` 复核替代图形，`check_source` 查明依据。`preserve` 保持原范围，`direct` 用表、截图等合适形式。审稿只给建议。
+- **成稿结果。** 查看 `checked_pages`、`pages` 和各页 `issues`。非图页或锁定页无检查要求时标记 `skip`。漏标、漏线、反向、多画箭头或名称不唯一时标记 `review`。对照原始依据修正，再跑同一份清单。只读检查识别绑定两端的原生显式箭头，无法推断清单本身遗漏的事实，也不能验证每条线是否可见、线标是否压字。还需按[交付审查](delivery-review.md)检查实际渲染。
+- **只抽查一处。** 可用 `python3 -B scripts/diagram_check.py assets/architecture-examples.pptx --page 2 --expect-label 集团质量中心 --expect-arrow 一厂质检结果 集团质量中心`。单页模式沿用文字子串匹配，只核对点名的直连，不能由一条线推断全图完整。
 
 ## 同一个题材，换问题就换构图
 

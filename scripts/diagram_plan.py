@@ -34,11 +34,36 @@ def planning_step(task, root):
     action = instructions[mode]
     if task == "outline":
         action = "只拟提纲。在原页数内主动选图，写出关键节点怎么摆、关系从哪里开始到哪里结束，不生成演示文件。"
+    if mode != "local":
+        action += " 依据材料列齐关键标签及有方向的直连，成稿用同一份页清单逐项核对。"
     return {"scope": mode, "action": action,
+            "example_plan": str(root / "evals" / "fixtures" / "architecture-review.json"),
             "guide": str(root / "references" / "diagrams.md"),
             "gallery": str(root / "references" / "architecture-gallery.jpg"),
             "editable_examples": str(root / "assets" / "architecture-examples.pptx"),
             "review": str(root / "references" / "delivery-review.md")}
+
+
+def requirements(item):
+    """Normalize only insubstantial whitespace. Never infer a connection from similar names."""
+    page = item["page"]
+    labels, arrows = item.get("labels", []), item.get("arrows", [])
+    if not isinstance(labels, list) or not all(isinstance(s, str) and s.strip() for s in labels):
+        raise ValueError(f"第 {page} 页 labels 需为非空文字组成的数组")
+    if not isinstance(arrows, list):
+        raise ValueError(f"第 {page} 页 arrows 需为起点与终点组成的数组")
+    pairs = []
+    seen = set()
+    for pair in arrows:
+        if not (isinstance(pair, list) and len(pair) == 2 and
+                all(isinstance(s, str) and s.strip() for s in pair)):
+            raise ValueError(f"第 {page} 页的每条连线需含起点和终点两个对象名")
+        a, b = (s.strip() for s in pair)
+        if a == b or (a, b) in seen:
+            raise ValueError(f"第 {page} 页含自连或重复的直连要求")
+        seen.add((a, b))
+        pairs.append([a, b])
+    return list(dict.fromkeys(s.strip() for s in labels)), pairs
 
 
 def plan_pages(items, scope):
@@ -46,7 +71,7 @@ def plan_pages(items, scope):
     if not isinstance(items, list) or not items:
         raise ValueError("需要非空页清单")
     seen, result = set(), []
-    valid = {"page", "relation", "basis", "visual", "locked", "exception"}
+    valid = {"page", "relation", "basis", "visual", "locked", "exception", "labels", "arrows"}
     for item in items:
         if not isinstance(item, dict) or set(item) - valid:
             raise ValueError("请按示例提供页清单，检查字段名")
@@ -61,6 +86,9 @@ def plan_pages(items, scope):
         rel, basis, visual, exception = (item.get(k, "").strip() for k in
                                           ("relation", "basis", "visual", "exception"))
         row = {"page": page, "scope": scope}
+        labels, arrows = requirements(item)
+        if labels or arrows:
+            row.update(labels=labels, arrows=arrows)
         result.append(row)
         if item.get("locked") or scope == "local":
             row["status"] = "preserve"

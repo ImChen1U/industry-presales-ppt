@@ -11,7 +11,10 @@ from functools import lru_cache
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from pptx_guard import MAX_ENTRIES, MAX_PART_BYTES, MAX_TOTAL_BYTES, REL_NS, internal_target, local
+if __package__:
+    from .pptx_guard import MAX_ENTRIES, MAX_PART_BYTES, MAX_TOTAL_BYTES, REL_NS, internal_target, local
+else:
+    from pptx_guard import MAX_ENTRIES, MAX_PART_BYTES, MAX_TOTAL_BYTES, REL_NS, internal_target, local
 
 
 COMPARISON_SCOPE = ("页号为从 1 开始的演示顺序。按部件路径和解包字节比较，"

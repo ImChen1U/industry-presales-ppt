@@ -6,6 +6,11 @@ import unicodedata
 from collections import Counter
 from itertools import groupby
 
+if __package__:
+    from .diagram_plan import VIEWS
+else:
+    from diagram_plan import VIEWS
+
 
 WINDOW = 5
 MIN_PROJECTS = 2
@@ -18,6 +23,8 @@ SOURCES = {
 }
 # Existing 2.0 clients sent no source. Require it for new dimensions only.
 SOURCE_REQUIRED = ("typography", "image-ratio")
+LEGACY_DIAGRAMS = {"layers", "flow", "hub"}
+NEW_DIAGRAMS = sorted(set(VIEWS) - LEGACY_DIAGRAMS)
 
 # Only these public presentation terms may become observations. The surface label
 # and English key are equivalent inputs. Customer-specific prose stays in the deck.
@@ -39,6 +46,7 @@ ASPECTS = {
     "architecture": ("架构表达", {
         "layers": "按层级呈现架构和对应模块", "flow": "沿业务或数据流向呈现架构",
         "hub": "以核心平台和外围系统的关系呈现架构",
+        **{kind: VIEWS[kind][0] for kind in NEW_DIAGRAMS},
     }),
     "title": ("标题方式", {
         "conclusion": "标题写清本页结论", "topic": "标题采用简洁的主题名称",
@@ -106,8 +114,10 @@ def register(subparsers):
         parser.add_argument("--page-type", help="仅在某类页面适用时填写，见 catalog")
         parser.add_argument("--aspect", required=True, help="修改维度，见 catalog")
         if name == "observe":
-            parser.add_argument("--choice", required=True, help="这次最终保留的做法，见 catalog")
-            parser.add_argument("--source", help="已核实的本人选择来源，见 catalog。字体搭配和图文比例必填")
+            parser.add_argument("--choice", required=True, help="本人选择的做法；加 --avoid 表示明确排除的做法")
+            parser.add_argument("--avoid", action="store_true",
+                                help="本人明确点名排除且已落实，必须用 --source user-request")
+            parser.add_argument("--source", help="已核实的本人选择来源，见 catalog")
 
 
 def catalog():
@@ -116,14 +126,16 @@ def catalog():
         "aspects": {key: {"label": label, "choices": choices}
                     for key, (label, choices) in ASPECTS.items()},
         "sources": SOURCES, "source_required_for": list(SOURCE_REQUIRED),
+        "source_required_choices": {"architecture": NEW_DIAGRAMS},
+        "avoid": {"source": "user-request", "rule": "仅记录本人明确点名排除且已落实的做法"},
         "window_projects": WINDOW, "minimum_support": MIN_PROJECTS,
         "majority": "strict",
     }
 
 
-def table_exists(db):
+def table_exists(db, table="revision_choices"):
     return db is not None and db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='revision_choices'"
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
     ).fetchone() is not None
 
 
@@ -137,6 +149,29 @@ def prepare(db):
                    UNIQUE(project, scene, page_type, aspect))""")
     db.execute("CREATE INDEX IF NOT EXISTS revision_scope_order "
                "ON revision_choices(scene, page_type, aspect, seq DESC)")
+    # Keep new values out of 2.1's vocabulary. After rollback, a rejection must
+    # never be interpreted as positive or cause a KeyError in the old reader.
+    db.execute("""CREATE TABLE IF NOT EXISTS revision_extended (
+                   seq INTEGER PRIMARY KEY, project TEXT NOT NULL, scene TEXT NOT NULL,
+                   page_type TEXT NOT NULL, aspect TEXT NOT NULL, choice TEXT NOT NULL,
+                   direction TEXT NOT NULL CHECK(direction IN ('avoid','prefer')),
+                   UNIQUE(project, scene, page_type, aspect))""")
+    # A previous 2.1 client can write after rollback. Its replacement also
+    # supersedes earlier 2.2 evidence from that same project and scope.
+    db.execute("""CREATE TRIGGER IF NOT EXISTS revision_replace_extended
+               AFTER INSERT ON revision_choices BEGIN
+               UPDATE revision_choices SET seq=(SELECT max(seq)+1 FROM revision_extended)
+                WHERE seq=NEW.seq AND NEW.seq <= (SELECT max(seq) FROM revision_extended);
+               DELETE FROM revision_extended WHERE project=NEW.project AND scene=NEW.scene
+                AND page_type=NEW.page_type AND aspect=NEW.aspect;
+               END""")
+
+
+def observations(db):
+    query = "SELECT seq, project, scene, page_type, aspect, choice, 'prefer' AS direction FROM revision_choices"
+    if table_exists(db, "revision_extended"):
+        query += " UNION ALL SELECT seq, project, scene, page_type, aspect, choice, direction FROM revision_extended"
+    return query
 
 
 def learned_id(scene, page_type, aspect):
@@ -153,11 +188,17 @@ def validated(args):
     aspect = lookup({key: item[0] for key, item in ASPECTS.items()}, args.aspect, "修改维度")
     choice = None
     if args.command == "observe":
-        choice = lookup(ASPECTS[aspect][1], args.choice, "最终选择")
+        value = args.choice
+        if aspect == "architecture":
+            # Also accept diagram names for the older three long-form descriptions.
+            value = next((k for k, v in VIEWS.items() if token(value) == token(v[0])), value)
+        choice = lookup(ASPECTS[aspect][1], value, "选择")
         source = getattr(args, "source", None)
         if source is not None:
-            lookup(SOURCES, source, "本人选择来源 --source")
-        elif aspect in SOURCE_REQUIRED:
+            source = lookup(SOURCES, source, "本人选择来源 --source")
+        if getattr(args, "avoid", False) and source != "user-request":
+            raise ValueError("仅本人明确要求且已落实时记录排除项，请用 --source user-request")
+        if source is None and (aspect in SOURCE_REQUIRED or (aspect == "architecture" and choice in NEW_DIAGRAMS)):
             raise ValueError("请用 --source 标明已核实的本人选择来源，见 catalog")
     return project, scene, page, aspect, choice
 
@@ -180,16 +221,24 @@ def write(db, args):
     # Salt differs between people's libraries; paths and filenames never enter SQLite.
     scope = (project_digest(db, project), scene, page, aspect)
     match = " WHERE project=? AND scene=? AND page_type=? AND aspect=?"
-    if args.command == "retract":
-        removed = db.execute("DELETE FROM revision_choices" + match, scope).rowcount
-        return {"id": ident, "retracted": bool(removed)}
-    previous = db.execute("SELECT choice FROM revision_choices" + match, scope).fetchone()
-    if previous and previous[0] == choice:
+    direction = "avoid" if getattr(args, "avoid", False) else "prefer"
+    previous = db.execute("SELECT choice, direction FROM (" + observations(db) + ")" + match, scope).fetchone()
+    if previous and tuple(previous) == (choice, direction):
         return {"id": ident, "changed": False}
     if previous:
         db.execute("DELETE FROM revision_choices" + match, scope)
-    db.execute("INSERT INTO revision_choices(project, scene, page_type, aspect, choice) "
-               "VALUES (?, ?, ?, ?, ?)", (*scope, choice))
+        db.execute("DELETE FROM revision_extended" + match, scope)
+    if args.command == "retract":
+        return {"id": ident, "retracted": bool(previous)}
+    if direction == "avoid" or (aspect == "architecture" and choice in NEW_DIAGRAMS):
+        db.execute("""INSERT INTO revision_extended
+                     (seq, project, scene, page_type, aspect, choice, direction)
+                     VALUES (max(coalesce((SELECT max(seq) FROM revision_choices), 0),
+                                 coalesce((SELECT max(seq) FROM revision_extended), 0)) + 1, ?, ?, ?, ?, ?, ?)""",
+                   (*scope, choice, direction))
+    else:
+        db.execute("INSERT INTO revision_choices(project, scene, page_type, aspect, choice) "
+                   "VALUES (?, ?, ?, ?, ?)", (*scope, choice))
     return {"id": ident, "changed": True}
 
 
@@ -197,11 +246,13 @@ def forget(db, ident):
     """Discard all past project votes in a scope, including currently inactive ones."""
     if not ident.startswith("learned-") or not table_exists(db):
         return False
-    scopes = db.execute("SELECT DISTINCT scene, page_type, aspect FROM revision_choices")
+    scopes = db.execute("SELECT DISTINCT scene, page_type, aspect FROM (" + observations(db) + ")")
     for scene, page_type, aspect in scopes:
         if ident == learned_id(scene, page_type, aspect):
-            db.execute("DELETE FROM revision_choices WHERE scene=? AND page_type=? AND aspect=?",
-                       (scene, page_type, aspect))
+            for table in ("revision_choices", "revision_extended"):
+                if table_exists(db, table):
+                    db.execute(f"DELETE FROM {table} WHERE scene=? AND page_type=? AND aspect=?",
+                               (scene, page_type, aspect))
             return True
     return False
 
@@ -228,25 +279,30 @@ def read(db, scene=None, page_type=None, all_scopes=False):
         where = "WHERE scene=? AND page_type IN ('', ?)"
         params = (scene, page_type or "")
     # One row per distinct project in each group; unchanged retries keep their order.
-    rows = db.execute(f"""SELECT scene, page_type, aspect, choice FROM (
-                       SELECT scene, page_type, aspect, choice, seq,
+    rows = db.execute(f"""SELECT scene, page_type, aspect, choice, direction FROM (
+                       SELECT scene, page_type, aspect, choice, direction, seq,
                               row_number() OVER
                                 (PARTITION BY scene, page_type, aspect ORDER BY seq DESC) AS rank
-                       FROM revision_choices {where})
+                       FROM ({observations(db)}) {where})
                        WHERE rank <= ? ORDER BY scene, page_type, aspect, seq DESC""",
                       (*params, WINDOW))
     result = {}
     for (s, p, a), group in groupby(rows, key=lambda row: (row[0], row[1], row[2])):
-        tally = Counter(row[3] for row in group)
+        tally = Counter((row[3], row[4]) for row in group)
         total = sum(tally.values())
-        winner, votes = tally.most_common(1)[0]
+        (winner, direction), votes = tally.most_common(1)[0]
         if votes < MIN_PROJECTS or votes * 2 <= total:
             continue
         # During recall the matching page-specific rule follows the general rule in SQL order.
         key = (s, p, a) if all_scopes else a
+        text = ASPECTS[a][1][winner]
+        if direction == "avoid":
+            text = "避免使用" + VIEWS[winner][0] if a == "architecture" else f"避免采用“{text}”的做法"
+        elif a == "architecture" and winner in NEW_DIAGRAMS:
+            text = "材料支持该关系时，优先试用" + text
         result[key] = {
             "id": learned_id(s, p, a), "scene": SCENES[s], "page_type": PAGE_TYPES.get(p, ""),
-            "aspect": a, "choice": winner, "text": ASPECTS[a][1][winner],
+            "aspect": a, "choice": winner, "direction": direction, "text": text,
             "projects": votes, "observed_projects": total,
         }
     return list(result.values())

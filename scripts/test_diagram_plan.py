@@ -79,6 +79,19 @@ class DiagramPlanTests(unittest.TestCase):
         item = {"page": 2, "basis":"既有链路", "relation":"dependency", "visual":"list", "locked":True}
         self.assertEqual(plan_pages([item], "template")[0]["status"],"preserve")
 
+    def test_keeps_explicit_requirements_and_rejects_malformed_ones(self):
+        item = {"page":1, "relation":"flow", "basis":"交接表第 2 行",
+                "labels":["甲","乙"], "arrows":[["甲","乙"]]}
+        row = plan_pages([item], "plan")[0]
+        self.assertEqual(row["labels"], item["labels"])
+        self.assertEqual(row["arrows"], item["arrows"])
+        for change in ({"labels":"名称"}, {"labels":[" "]}, {"labels":[False]},
+                       {"arrows":"甲乙"}, {"arrows":["甲乙"]}, {"arrows":[["甲"]]},
+                       {"arrows":[["甲"," 甲"]]}, {"arrows":[["甲",2]]},
+                       {"arrows":[["甲","乙"],["甲","乙"]]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                plan_pages([{**item,**change}], "plan")
+
     def test_invalid_plan_cannot_silently_skip_checks(self):
         for pages in ([], {}, [{"page":True}], [{"page":1},{"page":1}],
                       [{"page":1,"locked":"false"}], [{"page":1,"relation":"typo"}],

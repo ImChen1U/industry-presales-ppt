@@ -36,11 +36,21 @@
 
 下次起稿时，把已生效的习惯先用在匹配的代表页，看真实内容能否读清。若沿用大图会挤掉必要说明，本页先保证证据完整。AI 主动做的适配、自动沿用旧偏好和用户没有反对，都不增加票数。
 
+## 怎样记住本人明确排除的做法
+
+例如用户在两份独立的现场发布稿里都明确要求“产品页别再做成一排等宽方框”。核对两次成稿都已落实后，下一次同类产品页可以避开等宽分栏。若资料里有一张关键界面，可放大它并用短注标出操作入口。不能从这项排除推断本人偏爱深色背景或固定的主图位置。
+
+- 只有本人点名否定某种做法，且最终稿确实撤掉时，才用 `--avoid --source user-request`。未入选的备选版、AI 内部试排、一次“感觉不好”、客户规定和为容纳内容而暂时换图都不计。本人明确指定的长期规则仍用 `prefer`。
+- `architecture` 覆盖[结构图指南](diagrams.md)的十二种关系。可按 `catalog` 的标识或图名记录，如 `handoff` 对应“跨角色泳道图”，`dependency` 对应“依赖拓扑图”。先看材料支持哪种关系。没有回传证据就不能为迎合偏好画闭环。
+- 每个项目、场景、页型和维度只留一次决定。同一维度同时说“不要甲，用乙”，若已明确最终要用乙，记录乙即可。当用户只明确排除甲，替代方案由 AI 决定，则仅记录排除甲。后续改口覆盖原选择。需要撤销时沿用同一范围的 `retract`。
+- 在同一场景与页型下，正向和排除项共用最近五个独立项目的窗口。具体做法与方向都一致、至少两个项目支持且严格过半时才生效。平票时不采用该范围的推断。`recall` 中的 `direction` 为 `avoid` 时按 `text` 避开对应做法，`prefer` 时优先试用。同一维度以适用的页型规则为先。
+- 旧库会保留已有记录。新增图型及排除项单独存放，回退至 2.1 时旧程序只识别旧词表的正向记录。回到 2.2 后再查看和撤销新增项。
+
 ## AI 在起稿和改稿时怎么用
 
 以下命令从技能目录运行。示例使用匿名档案及独立项目代号。除非用户确实在当前项目作出并保留了选择，只把命令作为说明阅读。
 
-每次 `observe` 都按实际情况标明来源。本人亲手改用 `--source user-edit`，本人要求并经核实已落实用 `--source user-request`，从方案中选定并保留用 `--source user-selection`。来源由 AI 对照当前任务核实，脚本只校验取值。2.1 新增的字体搭配和图文比例必须给出来源。2.0 已有维度兼容省略来源的旧命令，所有维度都拒绝传入 AI 自选、模板或未知来源。
+每次 `observe` 都按实际情况标明来源。本人亲手改用 `--source user-edit`，本人要求并经核实已落实用 `--source user-request`，从方案中选定并保留用 `--source user-selection`。来源由 AI 对照当前任务核实，脚本只校验取值。字体搭配、图文比例、2.2 增加的九种关系图以及排除项必须给出来源。旧维度的原有正向命令仍可省略来源。所有维度都拒绝传入 AI 自选、模板或未知来源。
 
 ```bash
 # 起稿时读取这位用户、这类会议和页型的偏好
@@ -54,6 +64,12 @@ python3 -B scripts/personal_library.py --profile lin observe --project project-a
 
 # 如分层架构后来被还原或发现是客户硬性规定，撤回本项目的这条记录
 python3 -B scripts/personal_library.py --profile lin retract --project project-a --scene 现场发布 --page-type 架构图 --aspect architecture
+
+# 本人在产品页明确排除等宽分栏，已在成稿落实。下次独立项目有相同反馈时换用新的项目代号
+python3 -B scripts/personal_library.py --profile lin observe --project project-c --scene 现场发布 --page-type 产品页 --aspect composition --choice grid --avoid --source user-request
+
+# 若事后确认是该项目的特例，取消这次观察
+python3 -B scripts/personal_library.py --profile lin retract --project project-c --scene 现场发布 --page-type 产品页 --aspect composition
 
 # 另一份产品稿中，本人选了左图右文，另要求主图占大半页。核对定稿后，分别记录这两个决定
 python3 -B scripts/personal_library.py --profile lin observe --project project-b --scene 行业售前 --page-type 产品页 --aspect composition --choice image-left --source user-selection
