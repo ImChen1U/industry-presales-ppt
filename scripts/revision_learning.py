@@ -10,6 +10,15 @@ from itertools import groupby
 WINDOW = 5
 MIN_PROJECTS = 2
 
+# A source attests that this specific choice survived in the final deck. It is
+# not another vote, and changing the attribution must not refresh a project.
+SOURCES = {
+    "user-edit": "本人亲自修改并保留", "user-request": "本人明确要求并已落实",
+    "user-selection": "本人从方案中选定并保留",
+}
+# Existing 2.0 clients sent no source. Require it for new dimensions only.
+SOURCE_REQUIRED = ("typography", "image-ratio")
+
 # Only these public presentation terms may become observations. The surface label
 # and English key are equivalent inputs. Customer-specific prose stays in the deck.
 SCENES = {
@@ -55,6 +64,15 @@ ASPECTS = {
         "light": "使用浅色底和深色字", "dark": "使用深色底和浅色字",
         "monochrome": "以单一主色的明度区分层级",
     }),
+    "typography": ("字体搭配", {
+        "sans": "标题和正文均用无衬线字体", "serif": "标题和正文均用衬线字体",
+        "serif-title": "标题用衬线字体，正文用无衬线字体",
+        "sans-title": "标题用无衬线字体，正文用衬线字体",
+    }),
+    "image-ratio": ("图文比例", {
+        "image-led": "图比文字占用更多版面", "equal": "图文各占约一半版面",
+        "text-led": "文字比图占用更多版面",
+    }),
     "chart": ("图表表达", {
         "direct-labels": "将数值直接标在图形旁", "table": "使用可查阅精确值的表格",
         "trend": "用趋势图呈现随时间的变化",
@@ -89,6 +107,7 @@ def register(subparsers):
         parser.add_argument("--aspect", required=True, help="修改维度，见 catalog")
         if name == "observe":
             parser.add_argument("--choice", required=True, help="这次最终保留的做法，见 catalog")
+            parser.add_argument("--source", help="已核实的本人选择来源，见 catalog。字体搭配和图文比例必填")
 
 
 def catalog():
@@ -96,6 +115,7 @@ def catalog():
         "scenes": SCENES, "page_types": PAGE_TYPES,
         "aspects": {key: {"label": label, "choices": choices}
                     for key, (label, choices) in ASPECTS.items()},
+        "sources": SOURCES, "source_required_for": list(SOURCE_REQUIRED),
         "window_projects": WINDOW, "minimum_support": MIN_PROJECTS,
         "majority": "strict",
     }
@@ -131,7 +151,14 @@ def validated(args):
     scene = lookup(SCENES, args.scene, "场景")
     page = lookup(PAGE_TYPES, args.page_type, "页型") if args.page_type else ""
     aspect = lookup({key: item[0] for key, item in ASPECTS.items()}, args.aspect, "修改维度")
-    choice = lookup(ASPECTS[aspect][1], args.choice, "最终选择") if args.command == "observe" else None
+    choice = None
+    if args.command == "observe":
+        choice = lookup(ASPECTS[aspect][1], args.choice, "最终选择")
+        source = getattr(args, "source", None)
+        if source is not None:
+            lookup(SOURCES, source, "本人选择来源 --source")
+        elif aspect in SOURCE_REQUIRED:
+            raise ValueError("请用 --source 标明已核实的本人选择来源，见 catalog")
     return project, scene, page, aspect, choice
 
 

@@ -56,4 +56,4 @@ python3 scripts/learning_log.py snapshot --skill ./industry-presales-ppt --out .
 
 分享时导出技能文档、脚本、匿名测试和使用说明，排除 `learning/`、实际产物、截图、运行日志、备份及凭据。快照不是公开发布包；快照可能保留私有修改，不能直接发送给别人。
 
-GitHub上的skill-creator、skill-upper可以作为更完整评测工具；本技能不要求安装它们，也不默认启用观察插件、遥测、上传或外部API。相关方案见 [研究来源](research-sources.md)。
+GitHub上的skill-creator、skill-upper可以作为更完整评测工具；本技能不要求安装它们，不启用观察插件、遥测或上传。安装版的[版本检查](updates.md)仅访问指定公开发布源，可关闭。相关方案见 [研究来源](research-sources.md)。

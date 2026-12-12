@@ -1,8 +1,13 @@
 """Regression tests for automatic PPT preferences, using only synthetic choices."""
 import argparse
+import os
+from pathlib import Path
 import sqlite3
+import tempfile
 import unittest
+from unittest.mock import patch
 
+import personal_library
 import revision_learning as learning
 
 
@@ -18,7 +23,8 @@ class RevisionLearningTests(unittest.TestCase):
         self.addCleanup(db.close)
         return db
 
-    def edit(self, project, choice=None, scene="现场发布", page="架构图", aspect="architecture", db=None):
+    def edit(self, project, choice=None, scene="现场发布", page="架构图", aspect="architecture", db=None,
+             source=None):
         if db is None:
             db = self.db
         args = ["observe" if choice is not None else "retract", "--project", project,
@@ -27,6 +33,8 @@ class RevisionLearningTests(unittest.TestCase):
             args.extend(["--page-type", page])
         if choice is not None:
             args.extend(["--choice", choice])
+        if source is not None:
+            args.extend(["--source", source])
         with db:
             db.execute("BEGIN IMMEDIATE")
             return learning.write(db, self.parser.parse_args(args))
@@ -108,6 +116,62 @@ class RevisionLearningTests(unittest.TestCase):
         self.edit("pq", "flow")
         self.assertEqual(self.rules()[0]["choice"], "flow")
         self.assertIn("layers", learning.catalog()["aspects"]["architecture"]["choices"])
+
+    def test_reject_unverified_visual_choices_and_preserve_legacy_inputs(self):
+        catalog = learning.catalog()
+        self.assertEqual(set(catalog["source_required_for"]), {"typography", "image-ratio"})
+        self.assertEqual(set(catalog["sources"]), {"user-edit", "user-request", "user-selection"})
+        for aspect, choice in (("字体搭配", "serif-title"), ("图文比例", "image-led")):
+            with self.assertRaisesRegex(ValueError, "--source"):
+                self.edit("first", choice, aspect=aspect)
+        for aspect, choice in (("composition", "image-left"), ("palette", "light"),
+                               ("typography", "sans"), ("image-ratio", "equal")):
+            for source in ("ai", "template", "unknown", ""):
+                with self.assertRaisesRegex(ValueError, "--source"):
+                    self.edit("first", choice, aspect=aspect, source=source)
+        self.assertFalse(learning.table_exists(self.db))
+        # A 2.0 observation and a newer one still contribute to the same rule.
+        self.edit("first", "image-left", aspect="composition")
+        self.edit("second", "image-left", aspect="composition", source="user-edit")
+        self.assertEqual(self.rules()[0]["projects"], 2)
+
+    def test_visual_votes_are_independent_and_only_final_choices_affect_the_edition(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+                os.environ, ENTERPRISE_PPT_LIBRARY=str(Path(folder) / "test.db")):
+            parser = personal_library.parser()
+            scope = ["--scene", "行业售前", "--page-type", "产品页"]
+
+            def run(*args, profile="alice"):
+                return personal_library.run(parser.parse_args(["--profile", profile, *args]))
+
+            def observe(project, aspect, choice, source):
+                return run("observe", "--project", project, *scope, "--aspect", aspect,
+                           "--choice", choice, "--source", source)
+
+            choices = {"composition": "image-left", "palette": "light",
+                       "typography": "serif-title", "image-ratio": "image-led"}
+            for aspect, choice in choices.items():
+                observe("draft", aspect, choice, "user-selection")
+                self.assertFalse(observe("draft", aspect, choice, "user-edit")["changed"])
+            self.assertNotIn("learned", run("recall", *scope))
+            self.assertIsNone(run("edition")["path"])
+            for aspect, choice in choices.items():
+                observe("independent", aspect, choice, "user-request")
+            result = run("recall", *scope)
+            self.assertEqual({item["aspect"]: item["choice"] for item in result["learned"]}, choices)
+            self.assertNotIn("learned", run("recall", *scope, profile="bob"))
+            self.assertNotIn("learned", run("recall", "--scene", "行业售前", "--page-type", "封面"))
+            path = Path(result["edition"]["path"])
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("标题用衬线字体，正文用无衬线字体", text)
+            self.assertIn("图比文字占用更多版面", text)
+            self.assertNotIn("independent", text)
+            observe("draft", "图文比例", "equal", "user-edit")
+            self.assertNotIn("图比文字占用更多版面", path.read_text(encoding="utf-8"))
+            run("retract", "--project", "draft", *scope, "--aspect", "字体搭配")
+            remaining = run("recall", *scope)["learned"]
+            self.assertEqual({item["aspect"] for item in remaining}, {"palette", "composition"})
+            self.assertNotIn("衬线字体", path.read_text(encoding="utf-8"))
 
     def test_old_or_empty_database_does_not_create_learning_tables_on_read(self):
         self.db.execute("CREATE TABLE entries (id TEXT PRIMARY KEY, note TEXT)")

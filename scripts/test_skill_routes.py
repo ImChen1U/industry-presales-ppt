@@ -10,6 +10,7 @@ import unittest
 
 SCRIPT = Path(__file__).with_name("skill_routes.py").resolve()
 ROUTES = {
+    "outline": [[]], "diagram": [[]], "review": [[]],
     "proposal": [["qifei-proposal-v2"]],
     "theme": [["theme-factory"]],
     "style-preview": [["huashu-design", "ppt-visual"]],

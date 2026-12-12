@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""按单项制稿任务推荐技能。仅读取入口，不运行技能或验证宿主能力。"""
+"""按单项制稿任务推荐技能。已安装版本在 choose 时按配置检查更新。list、--offline 和 --root 不联网。"""
 
 import argparse
 import json
 import os
 from pathlib import Path
 import sys
+import subprocess
+sys.dont_write_bytecode = True
 from typing import NamedTuple
+
+if __package__:
+    from .diagram_plan import planning_step, plan_pages
+else:
+    from diagram_plan import planning_step, plan_pages
 
 
 class Stage(NamedTuple):
@@ -18,6 +25,15 @@ class Stage(NamedTuple):
 
 # 候选顺序表示同一阶段内的优先级。多个阶段按序配合。
 ROUTES = {
+    "outline": ("组织逐页提纲并判断哪些关系需要画图", [
+        Stage("plan", (), "检查故事线、主图与依据，不额外产出整稿。", "按听众问题选主图、证据和次序。"),
+    ]),
+    "diagram": ("设计架构与关系图", [
+        Stage("plan", (), "逐条核对关系方向、范围、依据和主次。", "在指定页内设计关系，随后用目标工具制作原生节点。"),
+    ]),
+    "review": ("仅审阅现稿", [
+        Stage("review", (), "说明页码、问题和修改建议。", "对照材料检查成稿，保留原文件。"),
+    ]),
     "proposal": ("竞争性提案和比稿叙事", [
         Stage("plan", ("qifei-proposal-v2",),
               "核对提案阶段与客户材料。选用 qifei 时，须确认当前用途已有适用授权。",
@@ -164,7 +180,7 @@ def candidate(name, found, qifei_allowed):
 def visual_review(task):
     """Keep built-in design checks independent of the installed production tool."""
     modes = {
-        "native": "compose", "browser-edit": "compose", "layout": "compose",
+        "native": "compose", "browser-edit": "compose", "layout": "compose", "diagram": "compose",
         "style-preview": "compare", "theme": "theme", "template": "template",
         "edit": "local", "live-edit": "local", "motion": "playback",
     }
@@ -173,21 +189,27 @@ def visual_review(task):
         return None
     refs = LOCAL_ENTRY.parent / "references"
     actions = {
-        "compose": "用代表性内容页确定视觉焦点和证据位置，渲染后看全稿节奏与逐页细节。已有稿按改动范围执行。",
+        "compose": "关键页用同一证据试两种实质不同的构图，渲染比较后择优。修正后复看，已有稿遵守改动范围。",
         "compare": "不同方案沿用相同内容和原图，检查阅读顺序、图文比例或分组的实质变化。",
         "theme": "在同一张真实内容页上对照颜色、字形和层次。",
         "template": "用认可的同类页核对母版、标题、基线和保留区。",
         "local": "仅对照改动对象、相邻排版和锁定区，保留原有风格。",
         "playback": "检查初态、分步揭示和终态的视觉主次，静态渲染不能验证播放。",
     }
-    return {"scope": scope, "action": actions[scope],
-            "design": str(refs / "design.md"), "review": str(refs / "delivery-review.md")}
+    result = {"scope": scope, "action": actions[scope],
+              "design": str(refs / "design.md"), "review": str(refs / "delivery-review.md")}
+    if scope in ("compose", "compare"):
+        result["industry"] = str(refs / "industry-design.md")
+        result["comparison"] = str(LOCAL_ENTRY.parent / "scripts" / "visual_review.py")
+    return result
 
 
-def choose(task, roots, qifei_allowed):
+def choose(task, roots, qifei_allowed, *, local=False):
+    if local and task != "browser-edit":
+        raise ValueError("--local 仅适用于 browser-edit 的原稿局部修改")
     purpose, stages = ROUTES[task]
     names = [name for stage in stages for name in stage.candidates]
-    found = discover(roots, names)
+    found = discover(roots, names) if names else {}
     plan = []
     for stage in stages:
         options = [candidate(name, found, qifei_allowed) for name in stage.candidates]
@@ -199,8 +221,14 @@ def choose(task, roots, qifei_allowed):
         ordered = eligible + [builtin]
         plan.append({"role": stage.role, "selected": ordered[0], "fallbacks": ordered[1:],
                      "candidates": options, "capability_status": "unverified", "verify": stage.verify})
-    result = {"task": task, "purpose": purpose, "stages": plan}
-    review = visual_review(task)
+    result = {"task": task, "purpose": purpose}
+    # Dashi 局改仍由原工具执行，仅复用既有稿件的局部核对范围。
+    review_task = "edit" if local else task
+    step = planning_step(review_task, LOCAL_ENTRY.parent)
+    if step:
+        result["diagram_plan"] = step
+    result["stages"] = plan
+    review = visual_review(review_task)
     if review:
         result["visual_review"] = review
     return result
@@ -215,6 +243,9 @@ def main():
     pick.add_argument("--root", action="append", type=Path, metavar="DIR",
                       help="写在 choose 之后，可重复。替代所有默认目录，可传技能集合、插件目录或技能目录。")
     pick.add_argument("--qifei-allowed", action="store_true", help=QIFEI_TERMS)
+    pick.add_argument("--local", action="store_true", help="仅用于 browser-edit 局部修改 Dashi 原稿，保留其余对象和版式")
+    pick.add_argument("--offline", action="store_true", help="本次不检查更新")
+    pick.add_argument("--pages", type=Path, help="可选，本地 JSON 页清单，见 references/diagrams.md")
     args = parser.parse_args()
     if args.command == "list":
         result = {"tasks": [
@@ -224,7 +255,42 @@ def main():
         ]}
     else:
         roots = [p.expanduser() for p in args.root] if args.root else default_roots()
-        result = choose(args.task, roots, args.qifei_allowed)
+        try:
+            result = choose(args.task, roots, args.qifei_allowed, local=args.local)
+        except ValueError as e:
+            parser.error(str(e))
+        if args.pages is not None:
+            step = result.get("diagram_plan")
+            if not step:
+                parser.error("当前任务不涉及结构选图")
+            try:
+                items = json.loads(args.pages.read_text(encoding="utf-8-sig"))
+                step["pages"] = plan_pages(items, step["scope"])
+            except (ValueError, OSError) as e:
+                parser.error(str(e))
+        if not args.root:
+            update = None
+            try:
+                if __package__:
+                    from . import skill_update
+                else:
+                    import skill_update
+                if args.offline:
+                    os.environ["FOLIOWEAVE_OFFLINE"] = "1"
+                if skill_update.installed(LOCAL_ENTRY.parent):
+                    update = skill_update.execute(LOCAL_ENTRY.parent, "auto")
+            except (ImportError, SyntaxError, OSError):
+                update = {"status": "review", "message": "更新组件不可用，保留本地制稿入口，请核对原安装包。"}
+            if update is not None:
+                if update.get("reload"):
+                    # Recompute from the new version once, without a second network request.
+                    try:
+                        raw = subprocess.check_output([sys.executable, "-B", str(Path(__file__).resolve()),
+                                                       *sys.argv[1:], "--offline"], timeout=25)
+                        result = json.loads(raw)
+                    except (ValueError, OSError, subprocess.SubprocessError):
+                        update["rerun"] = "请重新读取安装入口并用 --offline 选择本次任务"
+                result["skill_update"] = update
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 

@@ -1,0 +1,7 @@
+[
+  {"page":1,"relation":"flow","basis":"试点说明第一段，三厂的质检结果汇入质量中心，按批次归集","visual":"list"},
+  {"page":2,"relation":"handoff","basis":"试点说明第二段，电话通知车间，复检结果只登记在厂内","visual":"handoff"},
+  {"page":3,"relation":"comparison","visual":"table"},
+  {"page":4,"locked":true,"relation":"layers","visual":"screenshot"},
+  {"page":5,"relation":"loop","basis":""}
+]

@@ -2,6 +2,10 @@
 
 FolioWeave（中文别名「见章」）是一款会从你的改稿中学习的演示设计助手。把资料和母版交给它，就能制作可编辑的 PowerPoint。适合企业汇报、产品发布、行业售前和项目评审。已有一份 PPT 时，可以只改一页、一条连线，或先审稿、指出哪句话缺依据。
 
+**版本 2.1.0**　·　调用名 `$industry-presales-ppt`
+
+已有安装包时，直接按[附件安装方法](使用指南-发给AI.md)使用。下面的下载链接指向 GitHub 正式版，安装前请核对版本，保留已有的较新版本。
+
 **[下载 FolioWeave](https://github.com/ImChen1U/industry-presales-ppt/releases/latest/download/industry-presales-ppt.zip)**　·　[发给 AI 的完整使用指南](使用指南-发给AI.md)　·　[版本记录](https://github.com/ImChen1U/industry-presales-ppt/releases)
 
 ## 第一次怎么用
@@ -9,7 +13,7 @@ FolioWeave（中文别名「见章」）是一款会从你的改稿中学习的�
 **用 Codex**，复制这句话发给它。装好后，把你的材料拖进对话。
 
 ```text
-请从 https://github.com/ImChen1U/industry-presales-ppt/releases/latest 下载发布附件 industry-presales-ppt.zip，解压后把整个 industry-presales-ppt 文件夹安装到我的 Codex 技能目录。请读回版本和配套技能指南，准备好后我会发材料。
+请优先使用我发的见章安装包。没有附件时，从 https://github.com/ImChen1U/industry-presales-ppt/releases/latest 下载 industry-presales-ppt.zip。先核对版本和来源，保留已有的同版或新版。首次安装请将解压后的完整 industry-presales-ppt 文件夹放到我的 Codex 技能目录。已有旧版时先读包内的 references/updates.md，备份并保留我的改动。完成后告诉我实际安装的版本和更新方式。
 ```
 
 **用其他 AI**，下载上面的 ZIP，把它和材料一起作为附件发送，再复制这句话。
@@ -19,6 +23,14 @@ FolioWeave（中文别名「见章」）是一款会从你的改稿中学习的�
 ```
 
 如果工具只能读文档，把解压后的 `SKILL.md` 发给它即可先写逐页文案和版式。生成 PPTX 需要工具具备文件制作能力。安装后，直接说“用 FolioWeave 做一份汇报”。也可以用 `$industry-presales-ppt` 点名调用。
+
+## 2.1 怎样更新和学习
+
+从 2.0 或更早版本开始，需要先装一次 2.1 或更新的正式包。装好后照常说“用见章做一份汇报”。在支持 Python 和持久存储的标准安装里，每天第一次选制稿工具时检查一次。普通安装包同一大版本内默认自动更新，跨大版本先提醒。SkillHub 托管安装由原工具升级。仅上传附件临时使用不会给电脑安装常驻程序。
+
+你可以说“只提醒我，不要自动升级”“关闭更新检查”“锁住当前版本”“回到上一个备份”或“这次离线做”。[查看安装范围与回退说明](references/updates.md)
+
+做重点页时，见章会拿相同内容试两种构图，比较可读性后交出约定数量。讲复杂平台时可参考[分层、蓝图、拓扑与业务全景](references/diagrams.md#复杂架构图怎样画)。[行业举例](references/industry-design.md)覆盖科技、金融、制造、政企和医疗。只改一个对象时保留相邻版式。
 
 ## 每个人都能用出自己的 PPT 风格
 
@@ -33,6 +45,14 @@ FolioWeave（中文别名「见章」）是一款会从你的改稿中学习的�
 > 请安装或更新 FolioWeave，再用包里的配套安装器补齐全部适用于当前用途的 PPT 技能。复用已有安装，检查可用入口，最后告诉我哪些能力能用。
 
 新版可按任务选用 **PPT Master、花叔设计、大施 PPT、PPTX from Layouts、Anthropic PPTX**。已有的提案、主题、排版、动效和右侧点选编辑也有各自入口。比如“先给我看三个版式”会走视觉样页，“严格沿用这份公司母版”会读取其真实版式和占位符。企飞提案按原作者的非商业许可证及另行授权条件使用。[完整清单、来源与实际调用方法](references/skill-integrations.md)
+
+## 不用先指定画什么图
+
+> 用见章做三页试点汇报。三家工厂向集团质量中心报送质检结果，集团能跨厂查，各厂只看本厂。发现异常后由质量员电话通知车间返工，复检结果只记在厂内。会上要决定要不要统一复检记录。
+
+第一张画清结果汇到哪里、谁能查到哪些批次。第二张沿岗位交接追到本厂台账，让听众看到集团看不到的环节。第三张对照保留现状与统一记录两种选择。说“先看提纲”就先看讲法和画面，说“只审这份稿”就只看具体建议。原来只要查数的表格、指定保留的截图和锁定页会按要求保留。
+
+[预览八张结构图](references/architecture-gallery.jpg) · [下载可编辑图例](assets/architecture-examples.pptx) · [查看选图与复核方法](references/diagrams.md)
 
 ## 看同一份材料怎样排出不同重点
 
