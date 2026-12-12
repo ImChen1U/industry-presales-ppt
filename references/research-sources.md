@@ -42,3 +42,11 @@
 | Copilot 从完整样板页了解布局和品牌呈现。[Microsoft PowerPoint](https://support.microsoft.com/en-au/powerpoint/copilot/keep-your-presentation-on-brand-with-copilot) | 按页型引用本人认可的定稿页，并记录具体复用原因。 |
 | 可将修正记录为索引和按主题取用的经验。[Claude Code](https://code.claude.com/docs/en/memory) | 每次只读取与当前任务有关的本地偏好和样板。 |
 | 完成复杂任务后可以把操作经验整理为技能并持续修订。[Hermes Agent](https://github.com/NousResearch/hermes-agent) | 将经过验证的操作方法纳入共用技能，单次审美反馈按个人或项目处理。 |
+
+## 2026-12-12 视觉构图与校样
+
+- [IBM Carbon 网格与构图](https://www.carbondesignsystem.com/building-blocks/foundations/2x-grid/guidelines)提供了对齐、邻近关系和不对称构图的示例。见章借用其组织方式，字号和间距取自本稿。
+- [Datawrapper 的重点色示例](https://www.datawrapper.de/blog/emphasize-with-color-in-data-visualizations)展示了如何用饱和度和对比度引导读者。见章把这个判断用于数据页的重点与背景。
+- [W3C 中文排版需求草案](https://www.w3.org/TR/clreq/)供检查中文断行和标点位置时参考。最终以实际渲染为准。
+
+[视觉样例](visual-examples.jpg)采用包内虚构的月报数据与告警交接练习。光纤配图为 AI 生成的示意素材，与实际产品、客户和现场无关。

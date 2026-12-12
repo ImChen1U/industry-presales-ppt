@@ -1,4 +1,4 @@
 interface:
   display_name: "FolioWeave"
-  short_description: "制作可编辑 PPT、架构图与放映动效，从你的改稿中学习"
+  short_description: "讲好故事，设计有主次的可编辑 PPT 与架构图，逐页审看实际画面"
   default_prompt: "用 FolioWeave（$industry-presales-ppt）把我的资料做成一份可编辑的演示稿，沿用附件母版和我的改稿习惯。"

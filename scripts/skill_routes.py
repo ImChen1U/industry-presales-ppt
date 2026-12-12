@@ -161,6 +161,29 @@ def candidate(name, found, qifei_allowed):
     return item
 
 
+def visual_review(task):
+    """Keep built-in design checks independent of the installed production tool."""
+    modes = {
+        "native": "compose", "browser-edit": "compose", "layout": "compose",
+        "style-preview": "compare", "theme": "theme", "template": "template",
+        "edit": "local", "live-edit": "local", "motion": "playback",
+    }
+    scope = modes.get(task)
+    if scope is None:
+        return None
+    refs = LOCAL_ENTRY.parent / "references"
+    actions = {
+        "compose": "用代表性内容页确定视觉焦点和证据位置，渲染后看全稿节奏与逐页细节。已有稿按改动范围执行。",
+        "compare": "不同方案沿用相同内容和原图，检查阅读顺序、图文比例或分组的实质变化。",
+        "theme": "在同一张真实内容页上对照颜色、字形和层次。",
+        "template": "用认可的同类页核对母版、标题、基线和保留区。",
+        "local": "仅对照改动对象、相邻排版和锁定区，保留原有风格。",
+        "playback": "检查初态、分步揭示和终态的视觉主次，静态渲染不能验证播放。",
+    }
+    return {"scope": scope, "action": actions[scope],
+            "design": str(refs / "design.md"), "review": str(refs / "delivery-review.md")}
+
+
 def choose(task, roots, qifei_allowed):
     purpose, stages = ROUTES[task]
     names = [name for stage in stages for name in stage.candidates]
@@ -176,7 +199,11 @@ def choose(task, roots, qifei_allowed):
         ordered = eligible + [builtin]
         plan.append({"role": stage.role, "selected": ordered[0], "fallbacks": ordered[1:],
                      "candidates": options, "capability_status": "unverified", "verify": stage.verify})
-    return {"task": task, "purpose": purpose, "stages": plan}
+    result = {"task": task, "purpose": purpose, "stages": plan}
+    review = visual_review(task)
+    if review:
+        result["visual_review"] = review
+    return result
 
 
 def main():

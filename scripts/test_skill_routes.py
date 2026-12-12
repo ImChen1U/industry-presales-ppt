@@ -105,6 +105,21 @@ class RouteTests(unittest.TestCase):
         planner = self.skill(self.root / "motion-design", "motion-design")
         self.assertEqual([s["selected"]["entrypoint"] for s in stages()], [planner, executor])
 
+    def test_design_is_available_with_or_without_a_producer(self):
+        empty = self.cli("choose", "native")
+        self.skill(self.root / "codex" / "skills" / "ppt-master", "ppt-master")
+        native = self.cli("choose", "native")
+        self.assertNotEqual(native["stages"][0]["selected"], empty["stages"][0]["selected"])
+        self.assertEqual(native["visual_review"], empty["visual_review"])
+        for key in ("design", "review"):
+            self.assertTrue(Path(native["visual_review"][key]).is_file())
+
+    def test_visual_scope_preserves_locked_and_nonvisual_work(self):
+        for task, scope in (("edit", "local"), ("live-edit", "local"), ("template", "template"),
+                            ("style-preview", "compare"), ("native", "compose"), ("motion", "playback")):
+            self.assertEqual(self.cli("choose", task)["visual_review"]["scope"], scope)
+        self.assertNotIn("visual_review", self.cli("choose", "proposal"))
+
     def test_browser_format_and_host_checks(self):
         dashi = self.skill(self.root / "design-bundle" / "skills" / "editor", "Dashi PPT")
         browser = self.stage("browser-edit", "--root", self.root)
